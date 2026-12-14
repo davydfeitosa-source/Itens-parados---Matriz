@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Itens Sem Fornecedores para Venda — Dashboard Supabase</title>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--mut:#667;--acc:#0b6e4f;--red:#c0392b;--amb:#b7791f;--line:#dde3e8}
+  *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#102a43;color:#fff;padding:16px 18px 10px;position:sticky;top:0;z-index:5}
+  h1{font-size:20px;margin:0 0 2px}.sub{color:#bcd;font-size:13px;margin-bottom:12px}
+  .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+  .filters input,.filters select{width:100%;padding:9px;border:0;border-radius:8px;font-size:14px}
+  .filters label{font-size:12px;color:#bcd;display:block;margin-bottom:3px}
+  .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px}
+  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px}
+  button:hover{filter:brightness(1.1)}button.alt{background:#334e68}button.small{padding:6px 12px;font-size:13px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  nav button{background:#243b53}nav button.on{background:var(--acc);font-weight:700}
+  main{padding:16px;max-width:1280px;margin:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card .s{color:var(--mut);font-size:13px}.card .k{font-size:24px;font-weight:800;margin:4px 0}
+  .card.click{cursor:pointer}.card.click:hover{border-color:var(--acc)}
+  h2{font-size:18px;margin:22px 0 8px}h3{font-size:15px;margin:16px 0 6px}
+  .sc{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;max-height:620px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#eef3f6}.n{text-align:right;white-space:nowrap}tr.cl{cursor:pointer}tr.cl:hover{background:#f0f7f3}
+  .bd{padding:2px 8px;border-radius:20px;color:#fff;font-size:12px;white-space:nowrap}
+  .bd.disponivel{background:var(--amb)}.bd.parcial{background:#2563eb}.bd.vendido{background:var(--acc)}
+  .alert{background:#fff8e1;border:1px solid #f0d48a;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:14px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:grid;grid-template-columns:minmax(140px,260px) 1fr 110px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+  .bar .tr{background:#e5ebef;border-radius:6px;height:18px}.bar .fl{background:var(--acc);height:18px;border-radius:6px}
+  .hide{display:none!important}.mut{color:var(--mut);font-size:13px}
+  .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:6px;animation:p 1.6s infinite}
+  @keyframes p{50%{opacity:.35}}
+  #loginBox{max-width:420px;margin:8vh auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
+  #loginBox input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin:4px 0 12px;font:inherit}
+  .err{color:var(--red);font-weight:600;white-space:pre-wrap}
+  dialog{border:0;border-radius:14px;padding:0;max-width:520px;width:calc(100% - 32px)}
+  dialog::backdrop{background:#102a4388}.modal{padding:20px}
+  .modal input,.modal select,.modal textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit;margin:4px 0 12px}
+  .modal label{font-size:13px;font-weight:600;color:var(--mut)}
+  .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+  @media print{header nav,header .filters,button{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Itens Sem Fornecedores para Venda</h1>
+  <div class="sub" id="info">Conectando ao Supabase…</div>
+  <div class="filters" id="filtersBar">
+    <div><label>Loja</label><select id="fLoja"><option value="">TODAS</option></select></div>
+    <div><label>Grupo / Lote</label><select id="fGrupo"><option value="">TODOS</option></select></div>
+    <div><label>Status</label><select id="fStatus"><option value="">TODOS</option>
+      <option value="disponivel">Disponível</option><option value="parcial">Parcial</option>
+      <option value="vendido">Vendido</option></select></div>
+    <div><label>Buscar referência, grupo, loja, código ou descrição</label>
+      <input id="fBusca" placeholder="Ex.: 03078, Hilux, turbina…"></div>
+  </div>
+  <div class="row">
+    <button class="alt small" id="btnLimpar">Limpar filtros</button>
+    <button class="alt small" onclick="window.print()">Imprimir</button>
+    <span id="saveStatus"></span>
+    <span style="flex:1"></span>
+    <button class="alt small hide" id="btnSair">Sair</button>
+  </div>
+  <nav id="tabs">
+    <button id="btnVoltar" class="alt" disabled>⬅ VOLTAR</button>
+    <button data-tab="principal" class="on">Principal</button>
+    <button data-tab="detalhamento">Detalhamento</button>
+    <button data-tab="graficos">Gráficos</button>
+    <button data-tab="acao">Ação</button>
+    <button data-tab="arquivos">Arquivos/Base</button>
+  </nav>
+</header>
+
+<main>
+  <section id="loginBox" class="hide">
+    <h2 style="margin-top:0">Entrar</h2>
+    <p class="mut">Use o usuário criado no Supabase (Authentication → Users).</p>
+    <label>E-mail</label><input id="loginEmail" type="email" autocomplete="username">
+    <label>Senha</label><input id="loginPass" type="password" autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <div class="actions"><button id="loginBtn">Entrar no dashboard</button></div>
+  </section>
+
+  <div id="app" class="hide">
+    <!-- ============ PRINCIPAL ============ -->
+    <section data-pane="principal">
+      <div class="grid" id="cards"></div>
+      <div id="resumoBox"></div>
+
+      <h2>🛒 Venda seletiva por lote</h2>
+      <p class="mut">O cliente analisa o lote, as quantidades das peças e os valores unitário e total.
+        Marque o lote inteiro como vendido ou abra <strong>Ver peças</strong> para vender peça a peça.
+        Tudo baixa do estoque no Supabase e atualiza em tempo real para quem estiver com a tela aberta. Se o cliente desistir, use <strong>↩ Reverter venda</strong> no lote ou na peça (ou desmarque o ☑): o estoque volta e o custo volta a ser somado ao total.</p>
+      <div class="sc"><table>
+        <thead><tr><th>Lote</th><th>Loja</th><th class="n">Peças (SKUs)</th><th class="n">Unidades</th>
+        <th class="n">Custo do lote (planilha)</th><th class="n">Soma das peças</th><th class="n">Falta (peças)</th><th class="n">Falta (base lote)</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="lotesBody"></tbody>
+      </table></div>
+      <div id="pecasBox"></div>
+    </section>
+
+    <!-- ============ DETALHAMENTO ============ -->
+    <section data-pane="detalhamento" class="hide">
+      <h2>Grupos mais críticos</h2>
+      <div class="sc"><table>
+        <thead><tr><th>Grupo / Lote</th><th>Loja</th><th class="n">SKUs</th><th class="n">Unidades atuais</th>
+        <th class="n">Custo do lote (planilha)</th><th class="n">Soma das peças</th><th class="n">Falta (peças)</th><th class="n">Falta (base lote)</th><th class="n">Diferença</th><th class="n">% baixado</th></tr></thead>
+        <tbody id="detGrupos"></tbody></table></div>
+
+      <h2>Itens mais críticos</h2>
+      <div class="sc"><table>
+        <thead><tr><th>Código</th><th>Referência</th><th>Descrição</th><th>Aplicação</th><th>Grupo</th>
+        <th class="n">Qtd. atual</th><th class="n">Valor unit.</th><th class="n">Falta vender</th><th>Status</th><th></th></tr></thead>
+        <tbody id="detItens"></tbody></table></div>
+
+      <h2>Movimentações recentes</h2>
+      <div class="sc"><table>
+        <thead><tr><th>Quando</th><th>Tipo</th><th>Peça</th><th>Cliente</th>
+        <th class="n">Qtd.</th><th class="n">Valor</th><th></th></tr></thead>
+        <tbody id="detMovs"></tbody></table></div>
+    </section>
+
+    <!-- ============ GRAFICOS ============ -->
+    <section data-pane="graficos" class="hide">
+      <h2>Custo por grupo (falta vender)</h2><div class="panel" id="grafGrupos"></div>
+      <h2>Custo por loja (falta vender)</h2><div class="panel" id="grafLojas"></div>
+      <h2>10 maiores itens em custo (falta vender)</h2><div class="panel" id="grafItens"></div>
+    </section>
+
+    <!-- ============ ACAO ============ -->
+    <section data-pane="acao" class="hide">
+      <h2>O que fazer</h2>
+      <div class="sc"><table>
+        <thead><tr><th>Grupo</th><th>Loja</th><th class="n">Falta vender</th><th>Ação sugerida</th></tr></thead>
+        <tbody id="acaoGrupos"></tbody></table></div>
+
+      <h2>Checklist da semana</h2>
+      <div class="panel" id="checklist"></div>
+      <p class="mut">O checklist fica salvo neste navegador. As vendas em si ficam no Supabase.</p>
+    </section>
+
+    <!-- ============ ARQUIVOS / BASE ============ -->
+    <section data-pane="arquivos" class="hide">
+      <h2>Exportações CSV</h2>
+      <div class="panel">
+        <button id="btnCsvCompleto">⬇ Baixar projeto completo (CSV)</button>
+        <button class="alt" id="btnCsvResumo">⬇ Exportar resumo vendido × falta (CSV)</button>
+        <button class="alt" id="btnCopiarResumo">📋 Copiar resumo para colar na conversa</button>
+        <p class="mut">Os CSVs são gerados na hora a partir do banco, já com as vendas registradas.</p>
+      </div>
+      <h2>Base completa (itens filtrados)</h2>
+      <div class="sc"><table>
+        <thead><tr><th>Loja</th><th>Grupo</th><th>Código</th><th>Referência</th><th>Aplicação</th>
+        <th>Descrição</th><th class="n">Qtd. inicial</th><th class="n">Qtd. atual</th>
+        <th class="n">Valor unit.</th><th class="n">Falta vender</th><th>Status</th></tr></thead>
+        <tbody id="baseBody"></tbody></table></div>
+      <p class="mut" id="baseCount"></p>
+    </section>
+  </div>
+</main>
+
+<dialog id="movDialog">
+  <form method="dialog" class="modal" id="movForm">
+    <h2 style="margin-top:0">Registrar venda / saída</h2>
+    <div class="mut" id="movInfo"></div>
+    <label>Tipo</label>
+    <select id="movTipo"><option value="venda">Venda</option><option value="saida">Saída</option>
+      <option value="transferencia">Transferência</option>
+      <option value="devolucao">Devolução (volta ao estoque)</option>
+      <option value="ajuste">Ajuste (+ entra / − baixa)</option></select>
+    <label>Quantidade</label><input id="movQtd" type="number" step="any" required>
+    <label>Valor unitário da venda (R$)</label><input id="movValor" type="number" step="0.01" min="0">
+    <label>Cliente (opcional)</label><input id="movCliente">
+    <label>Observação (opcional)</label><textarea id="movObs" rows="2"></textarea>
+    <div class="mut" id="movTotal"></div>
+    <div class="err" id="movErr"></div>
+    <div class="actions">
+      <button type="button" class="alt" id="movCancel">Cancelar</button>
+      <button type="submit" id="movSave">Salvar movimentação</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// Projeto Supabase: itens-sem-fornecedor (sa-east-1)
+// A chave publishable e publica por design; a seguranca vem do login + RLS.
+window.SUPABASE_CONFIG = {
+  SUPABASE_URL: "https://zjeikczmptczmfaiyhyk.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_yTBirE6py087s4cIsaOy6w_qV5P9E7P"
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $=id=>document.getElementById(id);
+const BRL=v=>v==null||isNaN(v)?'sob consulta':Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const NUM=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cfg=window.SUPABASE_CONFIG||{};
+let sb=null,itens=[],movs=[],gruposInfo=new Map(),tabAtual='principal',loteAberto=null,mostrarResumo=false,itemSel=null,reloadTimer=null;
+const historico=[];
+
+const statusDe=i=>i.quantidade_atual<=0?'vendido':i.quantidade_atual<i.quantidade_inicial?'parcial':'disponivel';
+const vIni=i=>i.valor_unitario==null?null:i.quantidade_inicial*i.valor_unitario;
+const vFalta=i=>i.valor_unitario==null?null:i.quantidade_atual*i.valor_unitario;
+const chaveLote=i=>i.loja_codigo+'|'+i.grupo_codigo;
+
+function filtrados(){
+  const loja=$('fLoja').value,grupo=$('fGrupo').value,st=$('fStatus').value,busca=$('fBusca').value.trim().toLowerCase();
+  return itens.filter(i=>(!loja||i.loja_codigo===loja)&&(!grupo||i.grupo_codigo===grupo)
+    &&(!st||statusDe(i)===st)
+    &&(!busca||[i.codigo_interno,i.referencia,i.aplicacao,i.descricao,i.grupo_nome,i.loja_nome].join(' ').toLowerCase().includes(busca)));
+}
+function lotesDe(lista){
+  const map=new Map();
+  lista.forEach(i=>{
+    const k=chaveLote(i);
+    if(!map.has(k))map.set(k,{chave:k,loja:i.loja_nome,loja_codigo:i.loja_codigo,codigo:i.grupo_codigo,nome:i.grupo_nome,pecas:[]});
+    map.get(k).pecas.push(i);
+  });
+  return [...map.values()].map(l=>{
+    const info=gruposInfo.get(l.pecas[0].grupo_id)||{};
+    const custoLote=info.custo_total_planilha==null?null:Number(info.custo_total_planilha);
+    const totalPecas=l.pecas.reduce((s,i)=>s+(vIni(i)||0),0);
+    const faltaPecas=l.pecas.reduce((s,i)=>s+(vFalta(i)||0),0);
+    const vendido=l.pecas.every(i=>i.quantidade_atual<=0);
+    const faltaLote=custoLote==null?null:vendido?0:totalPecas>0?custoLote*faltaPecas/totalPecas:custoLote;
+    return {...l,custoLote,faltaLote,
+    skus:l.pecas.length,
+    unidades:l.pecas.reduce((s,i)=>s+Number(i.quantidade_atual),0),
+    total:l.pecas.reduce((s,i)=>s+(vIni(i)||0),0),
+    falta:l.pecas.reduce((s,i)=>s+(vFalta(i)||0),0),
+    semValor:l.pecas.some(i=>i.valor_unitario==null),
+    vendido,
+    parcial:l.pecas.some(i=>statusDe(i)==='parcial')||l.pecas.some(i=>i.quantidade_atual<=0)&&!l.pecas.every(i=>i.quantidade_atual<=0)
+  };}).sort((a,b)=>b.falta-a.falta);
+}
+
+/* ---------- navegacao / VOLTAR ---------- */
+function estadoAtual(){return{tab:tabAtual,loteAberto,mostrarResumo};}
+function navegar(mudanca){
+  historico.push(estadoAtual());
+  Object.assign({},{});
+  if(mudanca.tab)tabAtual=mudanca.tab;
+  if('loteAberto'in mudanca)loteAberto=mudanca.loteAberto;
+  if('mostrarResumo'in mudanca)mostrarResumo=mudanca.mostrarResumo;
+  render();
+}
+$('btnVoltar').onclick=()=>{
+  const ant=historico.pop();
+  if(!ant)return;
+  tabAtual=ant.tab;loteAberto=ant.loteAberto;mostrarResumo=ant.mostrarResumo;
+  render();
+};
+document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.onclick=()=>navegar({tab:b.dataset.tab}));
+
+/* ---------- render ---------- */
+function preencherFiltros(){
+  const lojas=[...new Map(itens.map(i=>[i.loja_codigo,i.loja_nome])).entries()];
+  const grupos=[...new Map(itens.map(i=>[i.grupo_codigo,i.grupo_codigo+' — '+i.grupo_nome])).entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+  const keep=(el,opts,rotulo)=>{const v=el.value;
+    el.innerHTML=`<option value="">${rotulo}</option>`+opts.map(([v2,t])=>`<option value="${esc(v2)}">${esc(t)}</option>`).join('');
+    el.value=v;};
+  keep($('fLoja'),lojas,'TODAS');keep($('fGrupo'),grupos,'TODOS');
+}
+function barras(el,pares){
+  const max=Math.max(...pares.map(p=>p[1]),1);
+  el.innerHTML=pares.map(([rotulo,valor])=>`<div class="bar"><span>${esc(rotulo)}</span>
+    <span class="tr"><span class="fl" style="display:block;width:${Math.max(valor/max*100,1)}%"></span></span>
+    <span class="n">${BRL(valor)}</span></div>`).join('')||'<p class="mut">Sem dados neste filtro.</p>';
+}
+function render(){
+  preencherFiltros();
+  document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tabAtual));
+  document.querySelectorAll('[data-pane]').forEach(p=>p.classList.toggle('hide',p.dataset.pane!==tabAtual));
+  $('btnVoltar').disabled=historico.length===0;
+
+  const lista=filtrados(),lotes=lotesDe(lista);
+  const total=lista.reduce((s,i)=>s+(vIni(i)||0),0);
+  const falta=lista.reduce((s,i)=>s+(vFalta(i)||0),0);
+  const baixado=total-falta,pct=total>0?baixado/total*100:0;
+  const semValor=lista.filter(i=>i.valor_unitario==null).length;
+  const maior=lotes[0];
+  const custoLotes=lotes.reduce((s,l)=>s+(l.custoLote||0),0);
+  const faltaLotes=lotes.reduce((s,l)=>s+(l.faltaLote||0),0);
+  $('info').innerHTML=`<span class="live"></span>Tempo real · ${lista.length} itens · ${lotes.length} lotes`
+    +(semValor?` · ${semValor} item(ns) sob consulta fora dos totais`:'');
+  $('cards').innerHTML=`
+    <div class="card"><div class="s">Custo total dos lotes</div><div class="k">${BRL(custoLotes)}</div>
+      <div class="mut">${lotes.length} lotes · ${lista.length} SKUs · ${NUM(lista.reduce((s,i)=>s+Number(i.quantidade_inicial),0))} unidades</div></div>
+    <div class="card"><div class="s">Já vendido / baixado</div><div class="k">${BRL(custoLotes-faltaLotes)}</div>
+      <div class="mut">${(custoLotes>0?(custoLotes-faltaLotes)/custoLotes*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% do custo dos lotes</div></div>
+    <div class="card click" id="cardFalta" title="Clique para ver o resumo"><div class="s">⏳ Falta vender (clique p/ resumo)</div>
+      <div class="k">${BRL(faltaLotes)}</div>
+      <div class="mut">${NUM(lista.reduce((s,i)=>s+Number(i.quantidade_atual),0))} unidades em estoque</div></div>
+    <div class="card"><div class="s">Grupo que mais pesa</div>
+      <div class="k" style="font-size:19px">${maior?esc(maior.codigo+' — '+maior.nome):'—'}</div>
+      <div class="mut">${maior?BRL(maior.faltaLote)+' faltando (base lote)':'sem dados'}</div></div>`;
+  $('cardFalta').onclick=()=>navegar({mostrarResumo:!mostrarResumo});
+
+  /* resumo vendido x falta */
+  if(mostrarResumo){
+    const vendidos=lotes.filter(l=>l.vendido),restam=lotes.filter(l=>!l.vendido);
+    $('resumoBox').innerHTML=`<div class="panel">
+      <h3 style="margin-top:0">📋 Resumo: já vendido × falta vender
+        <button class="small alt" style="float:right" id="resumoFechar">Fechar ✕</button></h3>
+      <p>✅ <strong>Já baixado (peças):</strong> ${BRL(baixado)} · ${vendidos.length} lote(s) finalizado(s)<br>
+         ⏳ <strong>Falta vender (soma das peças):</strong> ${BRL(falta)} · ${restam.length} lote(s)<br>
+         📦 <strong>Falta vender (base custo dos lotes):</strong> ${BRL(faltaLotes)} · diferença entre bases: ${BRL(falta-faltaLotes)}<br>
+         <span class="mut">Lote inteiro se negocia pelo custo do lote; peça avulsa baixa pelo valor da peça. A falta na base lote baixa proporcionalmente às peças vendidas e zera quando o lote finaliza.</span></p>
+      <div class="row">
+        <button class="small" id="resumoCsv">⬇ Exportar resumo (CSV)</button>
+        <button class="small alt" id="resumoCopiar">📋 Copiar resumo para colar na conversa</button>
+      </div>
+      <h3>Lotes que ainda faltam</h3>
+      <div class="sc" style="max-height:300px"><table><thead><tr><th>Lote</th><th>Loja</th>
+        <th class="n">Peças</th><th class="n">Custo do lote (planilha)</th><th class="n">Soma das peças</th><th class="n">Falta (peças)</th><th class="n">Falta (base lote)</th><th>Status</th></tr></thead>
+        <tbody>${restam.map(l=>`<tr><td>${esc(l.codigo)} — ${esc(l.nome)}</td><td>${esc(l.loja)}</td>
+          <td class="n">${l.skus}</td><td class="n">${BRL(l.custoLote)}</td>
+          <td class="n"><strong>${BRL(l.falta)}</strong></td><td class="n">${BRL(l.faltaLote)}</td>
+          <td>${l.parcial?'Parcial':'Disponível'}</td></tr>`).join('')||'<tr><td colspan="7">Tudo vendido. 🎉</td></tr>'}</tbody></table></div>
+      ${vendidos.length?`<h3>Lotes vendidos e finalizados</h3><p class="mut">${vendidos.map(l=>esc(l.codigo+' '+l.nome)).join(' · ')}</p>`:''}
+    </div>`;
+    $('resumoFechar').onclick=()=>navegar({mostrarResumo:false});
+    $('resumoCsv').onclick=exportarResumoCSV;
+    $('resumoCopiar').onclick=copiarResumo;
+  }else $('resumoBox').innerHTML='';
+
+  /* venda seletiva por lote */
+  $('lotesBody').innerHTML=lotes.map(l=>{
+    const st=l.vendido?'vendido':l.parcial?'parcial':'disponivel';
+    return `<tr>
+      <td><strong>${esc(l.codigo)} — ${esc(l.nome)}</strong>${l.semValor?' <span class="mut">(itens sob consulta)</span>':''}</td>
+      <td>${esc(l.loja)}</td><td class="n">${l.skus}</td><td class="n">${NUM(l.unidades)}</td>
+      <td class="n">${BRL(l.custoLote)}</td><td class="n">${BRL(l.total)}</td>
+      <td class="n"><strong>${BRL(l.falta)}</strong></td><td class="n">${BRL(l.faltaLote)}</td>
+      <td><span class="bd ${st}">${st==='vendido'?'Vendido ✓':st==='parcial'?'Parcial':'Disponível'}</span></td>
+      <td style="white-space:nowrap">
+        <button class="small alt" data-pecas="${esc(l.chave)}">${loteAberto===l.chave?'Fechar peças':'Ver peças'}</button>
+        ${l.vendido?'':`<button class="small" data-venderlote="${esc(l.chave)}">Vender lote inteiro</button>`}
+        ${(l.vendido||l.parcial)?`<button class="small alt" data-reverterlote="${esc(l.chave)}">↩ Reverter venda</button>`:''}
+      </td></tr>`;
+  }).join('')||'<tr><td colspan="10">Nenhum lote neste filtro.</td></tr>';
+  document.querySelectorAll('[data-pecas]').forEach(b=>b.onclick=()=>
+    navegar({loteAberto:loteAberto===b.dataset.pecas?null:b.dataset.pecas}));
+  document.querySelectorAll('[data-venderlote]').forEach(b=>b.onclick=()=>venderLote(b.dataset.venderlote));
+  document.querySelectorAll('[data-reverterlote]').forEach(b=>b.onclick=()=>reverterLote(b.dataset.reverterlote));
+
+  const lote=lotes.find(l=>l.chave===loteAberto);
+  $('pecasBox').innerHTML=lote?`<div class="panel">
+    <h3 style="margin-top:0">Lote ${esc(lote.codigo)} · ${esc(lote.nome)} — ${esc(lote.loja)}</h3>
+    <p class="mut">Peças do lote — marque ☑ para vender a peça inteira, ou use “Vender / sair” para quantidade parcial.</p>
+    <div class="sc"><table><thead><tr><th>☑</th><th>Código</th><th>Referência</th><th>Aplicação</th><th>Descrição</th>
+      <th class="n">Qtd. atual</th><th class="n">Valor unit.</th><th class="n">Valor total</th><th>Status</th><th></th></tr></thead>
+      <tbody>${lote.pecas.map(i=>{const st=statusDe(i);return `<tr>
+        <td><input type="checkbox" data-peca="${i.id}" ${st==='vendido'?'checked':''} title="${st==='vendido'?'Desmarque para reverter a venda desta peça':'Marque para vender esta peça'}"></td>
+        <td><strong>${esc(i.codigo_interno)}</strong></td><td>${esc(i.referencia||'')}</td>
+        <td>${esc(i.aplicacao||'')}</td><td>${esc(i.descricao||'')}</td>
+        <td class="n">${NUM(i.quantidade_atual)} / ${NUM(i.quantidade_inicial)} ${esc(i.unidade||'')}</td>
+        <td class="n">${BRL(i.valor_unitario)}</td><td class="n"><strong>${BRL(vFalta(i))}</strong></td>
+        <td><span class="bd ${st}">${st}</span></td>
+        <td style="white-space:nowrap">${st==='vendido'?'':`<button class="small" data-mov="${i.id}">Vender / sair</button>`}
+        ${st!=='disponivel'?`<button class="small alt" data-reverterpeca="${i.id}">↩ Reverter venda</button>`:''}</td></tr>`;}).join('')}
+      </tbody></table></div></div>`:'';
+  document.querySelectorAll('[data-peca]').forEach(c=>c.onchange=()=>{
+    if(c.checked)venderPeca(c.dataset.peca);else reverterPeca(c.dataset.peca);});
+  document.querySelectorAll('[data-reverterpeca]').forEach(b=>b.onclick=()=>reverterPeca(b.dataset.reverterpeca));
+  document.querySelectorAll('[data-mov]').forEach(b=>b.onclick=()=>abrirMov(b.dataset.mov));
+
+  /* detalhamento */
+  $('detGrupos').innerHTML=lotes.map(l=>`<tr><td><strong>${esc(l.codigo)} — ${esc(l.nome)}</strong></td>
+    <td>${esc(l.loja)}</td><td class="n">${l.skus}</td><td class="n">${NUM(l.unidades)}</td>
+    <td class="n">${BRL(l.custoLote)}</td><td class="n">${BRL(l.total)}</td>
+    <td class="n"><strong>${BRL(l.falta)}</strong></td><td class="n">${BRL(l.faltaLote)}</td>
+    <td class="n">${l.custoLote==null?'—':BRL(l.total-l.custoLote)}</td>
+    <td class="n">${l.total?((l.total-l.falta)/l.total*100).toFixed(0):0}%</td></tr>`).join('');
+  $('detItens').innerHTML=[...lista].sort((a,b)=>(vFalta(b)||0)-(vFalta(a)||0)).slice(0,100).map(i=>{
+    const st=statusDe(i);return `<tr><td><strong>${esc(i.codigo_interno)}</strong></td><td>${esc(i.referencia||'')}</td>
+    <td>${esc(i.descricao||'')}</td><td>${esc(i.aplicacao||'')}</td><td>${esc(i.grupo_codigo+' '+i.grupo_nome)}</td>
+    <td class="n">${NUM(i.quantidade_atual)}</td><td class="n">${BRL(i.valor_unitario)}</td>
+    <td class="n"><strong>${BRL(vFalta(i))}</strong></td><td><span class="bd ${st}">${st}</span></td>
+    <td>${st==='vendido'?'':`<button class="small" data-mov="${i.id}">Vender / sair</button>`}</td></tr>`;}).join('');
+  document.querySelectorAll('#detItens [data-mov]').forEach(b=>b.onclick=()=>abrirMov(b.dataset.mov));
+  $('detMovs').innerHTML=movs.slice(0,50).map(m=>`<tr>
+    <td>${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+    <td>${esc(m.tipo)}${m.cancelada?' · cancelada':''}</td>
+    <td><strong>${esc(m.codigo_interno)}</strong> — ${esc(m.descricao||'')}</td>
+    <td>${esc(m.cliente||'')}</td><td class="n">${NUM(m.quantidade)}</td>
+    <td class="n">${BRL(m.valor_total)}</td>
+    <td>${m.cancelada?'':`<button class="small alt" data-cancel="${m.id}">Desfazer</button>`}</td></tr>`).join('')
+    ||'<tr><td colspan="7">Nenhuma movimentação ainda.</td></tr>';
+  document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>cancelarMov(b.dataset.cancel));
+
+  /* graficos */
+  barras($('grafGrupos'),lotes.slice(0,15).map(l=>[l.codigo+' '+l.nome,l.falta]));
+  const porLoja={};lista.forEach(i=>porLoja[i.loja_nome]=(porLoja[i.loja_nome]||0)+(vFalta(i)||0));
+  barras($('grafLojas'),Object.entries(porLoja).sort((a,b)=>b[1]-a[1]));
+  barras($('grafItens'),[...lista].sort((a,b)=>(vFalta(b)||0)-(vFalta(a)||0)).slice(0,10)
+    .map(i=>[i.codigo_interno+' '+(i.descricao||''),vFalta(i)||0]));
+
+  /* acao */
+  $('acaoGrupos').innerHTML=lotes.slice(0,15).map(l=>`<tr>
+    <td><strong>${esc(l.codigo)} — ${esc(l.nome)}</strong></td><td>${esc(l.loja)}</td>
+    <td class="n"><strong>${BRL(l.falta)}</strong></td>
+    <td>${l.vendido?'Finalizado ✓':l.semValor?'Conferir valor das peças antes de ofertar (sob consulta)'
+      :'Vender a custo + 26,5%; oferta direta do lote'}</td></tr>`).join('');
+  renderChecklist();
+
+  /* arquivos/base */
+  $('baseBody').innerHTML=lista.slice(0,200).map(i=>`<tr>
+    <td>${esc(i.loja_nome)}</td><td>${esc(i.grupo_codigo+' '+i.grupo_nome)}</td>
+    <td><strong>${esc(i.codigo_interno)}</strong></td><td>${esc(i.referencia||'')}</td>
+    <td>${esc(i.aplicacao||'')}</td><td>${esc(i.descricao||'')}</td>
+    <td class="n">${NUM(i.quantidade_inicial)}</td><td class="n">${NUM(i.quantidade_atual)}</td>
+    <td class="n">${BRL(i.valor_unitario)}</td><td class="n"><strong>${BRL(vFalta(i))}</strong></td>
+    <td>${statusDe(i)}</td></tr>`).join('');
+  $('baseCount').textContent=`Mostrando ${Math.min(lista.length,200)} de ${lista.length} itens do filtro.`;
+}
+function renderChecklist(){
+  const itensCheck=['Ofertar os 4 maiores lotes da semana','Ligar para clientes do segmento dos lotes críticos',
+    'Conferir valores dos itens sob consulta','Registrar todas as vendas do dia no dashboard',
+    'Revisar o que não girou e ajustar a condição do lote'];
+  const salvo=JSON.parse(localStorage.getItem('isf_checklist')||'[]');
+  $('checklist').innerHTML=itensCheck.map((t,idx)=>
+    `<label style="display:block;padding:6px 0"><input type="checkbox" data-check="${idx}" ${salvo[idx]?'checked':''}> ${esc(t)}</label>`).join('');
+  document.querySelectorAll('[data-check]').forEach(c=>c.onchange=()=>{
+    const atual=JSON.parse(localStorage.getItem('isf_checklist')||'[]');
+    atual[Number(c.dataset.check)]=c.checked;
+    localStorage.setItem('isf_checklist',JSON.stringify(atual));
+  });
+}
+
+/* ---------- vendas ---------- */
+async function rpcMov(itemId,tipo,qtd,valor,cliente,obs){
+  const {error}=await sb.rpc('registrar_movimentacao',{p_item_id:itemId,p_tipo:tipo,
+    p_quantidade:qtd,p_valor_unitario:valor,p_cliente:cliente,p_observacao:obs});
+  if(error)throw error;
+}
+async function venderPeca(id){
+  const i=itens.find(x=>x.id===id);
+  if(!i||!confirm(`Vender a peça ${i.codigo_interno} inteira (${NUM(i.quantidade_atual)} un. = ${BRL(vFalta(i))})?`)){render();return;}
+  try{await rpcMov(id,'venda',Number(i.quantidade_atual),i.valor_unitario,null,'Venda pela peça (checkbox)');
+    await carregar();render();}
+  catch(e){alert(e.message||e);render();}
+}
+async function venderLote(chave){
+  const lote=lotesDe(filtrados()).find(l=>l.chave===chave);
+  if(!lote)return;
+  const pendentes=lote.pecas.filter(i=>i.quantidade_atual>0);
+  if(!confirm(`Marcar o lote ${lote.codigo} ${lote.nome} inteiro como vendido e finalizado?\n${pendentes.length} peças · falta ${BRL(lote.falta)}`))return;
+  try{
+    for(const i of pendentes)
+      await rpcMov(i.id,'venda',Number(i.quantidade_atual),i.valor_unitario,null,'Venda do lote inteiro');
+    await carregar();render();
+  }catch(e){alert(e.message||e);await carregar();render();}
+}
+async function cancelarVendasDosItens(ids){
+  const {data,error}=await sb.from('vw_movimentacoes').select('id,item_id,tipo,criado_em')
+    .in('item_id',ids).eq('cancelada',false)
+    .in('tipo',['venda','saida','transferencia'])
+    .order('criado_em',{ascending:false});
+  if(error)throw error;
+  if(!data.length)throw new Error('Não encontrei venda registrada para reverter nestes itens.');
+  for(const m of data){
+    const {error:e2}=await sb.rpc('cancelar_movimentacao',{p_movimentacao_id:m.id});
+    if(e2)throw e2;
+  }
+  return data.length;
+}
+async function reverterPeca(id){
+  const i=itens.find(x=>x.id===id);
+  if(!i)return;
+  if(!confirm(`Cliente desistiu? Reverter a venda da peça ${i.codigo_interno}?\nO estoque volta e o valor dela (${BRL(vIni(i))}) volta a somar no custo total e no Falta vender.`)){render();return;}
+  try{
+    await cancelarVendasDosItens([id]);
+    await carregar();render();
+    alert('Venda revertida. A peça voltou ao estoque e o custo voltou a ser somado.');
+  }catch(e){alert(e.message||e);await carregar();render();}
+}
+async function reverterLote(chave){
+  const lote=lotesDe(filtrados()).find(l=>l.chave===chave);
+  if(!lote)return;
+  const vendidas=lote.pecas.filter(i=>i.quantidade_atual<i.quantidade_inicial);
+  if(!confirm(`Cliente desistiu? Reverter a venda do lote ${lote.codigo} ${lote.nome}?\n${vendidas.length} peça(s) voltam ao estoque e o custo do lote (${BRL(lote.custoLote)} na base lote / ${BRL(lote.total)} na soma das peças) volta a ser somado ao custo total e ao Falta vender.`))return;
+  try{
+    await cancelarVendasDosItens(vendidas.map(i=>i.id));
+    await carregar();render();
+    alert('Venda do lote revertida. O custo voltou a ser somado ao total.');
+  }catch(e){alert(e.message||e);await carregar();render();}
+}
+function abrirMov(id){
+  itemSel=itens.find(i=>i.id===id);if(!itemSel)return;
+  const i=itemSel;
+  $('movInfo').textContent=`${i.loja_nome} · ${i.grupo_codigo} ${i.grupo_nome} · ${i.codigo_interno} ${i.descricao||''} — estoque atual: ${NUM(i.quantidade_atual)} ${i.unidade||''}`;
+  $('movTipo').value='venda';$('movQtd').value=i.quantidade_atual>0?i.quantidade_atual:'';
+  $('movValor').value=i.valor_unitario??'';$('movCliente').value='';$('movObs').value='';$('movErr').textContent='';
+  atualizarMovTotal();$('movDialog').showModal();
+}
+function atualizarMovTotal(){
+  const q=parseFloat($('movQtd').value),v=parseFloat($('movValor').value);
+  $('movTotal').textContent=(!isNaN(q)&&!isNaN(v))?`Total desta movimentação: ${BRL(Math.abs(q)*v)}`:'';
+}
+['movQtd','movValor'].forEach(id=>$(id).addEventListener('input',atualizarMovTotal));
+$('movCancel').onclick=()=>$('movDialog').close();
+$('movForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();$('movSave').disabled=true;$('movErr').textContent='';
+  try{
+    await rpcMov(itemSel.id,$('movTipo').value,parseFloat($('movQtd').value),
+      $('movValor').value===''?null:parseFloat($('movValor').value),
+      $('movCliente').value.trim()||null,$('movObs').value.trim()||null);
+    $('movDialog').close();await carregar();render();
+  }catch(e){$('movErr').textContent=e.message||String(e);}
+  finally{$('movSave').disabled=false;}
+});
+async function cancelarMov(id){
+  if(!confirm('Desfazer esta movimentação e ajustar o estoque de volta?'))return;
+  const {error}=await sb.rpc('cancelar_movimentacao',{p_movimentacao_id:id});
+  if(error){alert(error.message);return;}
+  await carregar();render();
+}
+
+/* ---------- exportacoes ---------- */
+function baixarCSV(nome,linhas){
+  const csv=linhas.map(l=>l.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=nome;a.click();URL.revokeObjectURL(a.href);
+}
+function exportarCompletoCSV(){
+  const linhas=[['loja','grupo_codigo','grupo_nome','codigo_interno','referencia','aplicacao','descricao',
+    'quantidade_inicial','quantidade_atual','unidade','valor_unitario','valor_falta_vender','status']];
+  filtrados().forEach(i=>linhas.push([i.loja_nome,i.grupo_codigo,i.grupo_nome,i.codigo_interno,i.referencia,
+    i.aplicacao,i.descricao,i.quantidade_inicial,i.quantidade_atual,i.unidade,
+    i.valor_unitario??'',vFalta(i)?.toFixed(2)??'',statusDe(i)]));
+  baixarCSV('projeto_itens_sem_fornecedor.csv',linhas);
+}
+function exportarResumoCSV(){
+  const linhas=[['lote_codigo','lote_nome','loja','pecas','custo_lote_planilha','soma_pecas','falta_pecas','falta_base_lote','status']];
+  lotesDe(filtrados()).forEach(l=>linhas.push([l.codigo,l.nome,l.loja,l.skus,
+    l.custoLote?.toFixed(2)??'',l.total.toFixed(2),l.falta.toFixed(2),l.faltaLote?.toFixed(2)??'',
+    l.vendido?'vendido':l.parcial?'parcial':'disponivel']));
+  baixarCSV('Resumo_Vendido_x_Falta_Vender.csv',linhas);
+}
+async function copiarResumo(){
+  const lista=filtrados(),lotes=lotesDe(lista);
+  const total=lista.reduce((s,i)=>s+(vIni(i)||0),0),falta=lista.reduce((s,i)=>s+(vFalta(i)||0),0);
+  const faltaLotes=lotes.reduce((s,l)=>s+(l.faltaLote||0),0);
+  const texto=`📋 Resumo Itens Sem Fornecedor\n✅ Já baixado (peças): ${BRL(total-falta)}\n⏳ Falta vender (soma das peças): ${BRL(falta)} em ${lotes.filter(l=>!l.vendido).length} lote(s)\n📦 Falta vender (base custo dos lotes): ${BRL(faltaLotes)}\n`
+    +lotes.filter(l=>!l.vendido).map(l=>`• ${l.codigo} ${l.nome} (${l.loja}): falta ${BRL(l.falta)}`).join('\n');
+  await navigator.clipboard.writeText(texto);
+  alert('Resumo copiado. É só colar na conversa.');
+}
+$('btnCsvCompleto').onclick=exportarCompletoCSV;
+$('btnCsvResumo').onclick=exportarResumoCSV;
+$('btnCopiarResumo').onclick=copiarResumo;
+$('btnLimpar').onclick=()=>{$('fLoja').value='';$('fGrupo').value='';$('fStatus').value='';$('fBusca').value='';render();};
+['fLoja','fGrupo','fStatus','fBusca'].forEach(id=>$(id).addEventListener('input',render));
+
+/* ---------- supabase ---------- */
+async function carregar(){
+  const [a,b,c]=await Promise.all([
+    sb.from('vw_itens_dashboard').select('*').order('loja_nome').order('grupo_codigo').limit(10000),
+    sb.from('vw_movimentacoes').select('*').order('criado_em',{ascending:false}).limit(100),
+    sb.from('grupos').select('id,codigo,nome,custo_total_planilha,skus_estoque_planilha')]);
+  if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;
+  itens=a.data;movs=b.data;
+  gruposInfo=new Map(c.data.map(g=>[g.id,g]));
+  $('saveStatus').textContent='💾 Atualizado às '+new Date().toLocaleTimeString('pt-BR');
+}
+function realtime(){
+  sb.channel('dashboard-modelo')
+    .on('postgres_changes',{event:'*',schema:'public',table:'itens'},agendar)
+    .on('postgres_changes',{event:'*',schema:'public',table:'movimentacoes'},agendar)
+    .subscribe();
+}
+function agendar(){clearTimeout(reloadTimer);
+  reloadTimer=setTimeout(async()=>{try{await carregar();render();}catch(e){console.error(e);}},350);}
+async function entrar(session){
+  $('loginBox').classList.add('hide');$('app').classList.remove('hide');
+  $('btnSair').classList.remove('hide');
+  await carregar();render();realtime();
+  $('info').innerHTML+=' · '+(session.user.email||'');
+}
+$('loginBtn').onclick=async()=>{
+  $('loginErr').textContent='';
+  const {data,error}=await sb.auth.signInWithPassword(
+    {email:$('loginEmail').value.trim(),password:$('loginPass').value});
+  if(error){$('loginErr').textContent=error.message;return;}
+  entrar(data.session);
+};
+$('btnSair').onclick=async()=>{await sb.auth.signOut();location.reload();};
+(async()=>{
+  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){
+    $('info').textContent='Configure a URL e a chave pública do Supabase no config.js.';return;
+  }
+  sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+  const {data:{session}}=await sb.auth.getSession();
+  if(session)entrar(session);
+  else{$('info').textContent='Faça login para carregar os dados do Supabase.';
+    $('loginBox').classList.remove('hide');}
+})().catch(e=>{$('info').textContent='Erro ao conectar: '+(e.message||e);});
+</script>
+</body>
+</html>
