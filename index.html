@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Itens Sem Fornecedores para Venda — Dashboard Supabase</title>
 <style>
-  :root{--bg:#061a3d;--card:rgba(255,255,255,.08);--ink:#eef4ff;--mut:#a9bedd;--acc:#0b6e4f;--red:#ff8a7a;--amb:#b7791f;--line:rgba(255,255,255,.18)}
+  :root{--bg:#061a3d;--card:rgba(255,255,255,.08);--ink:#eef4ff;--mut:#a9bedd;--acc:#c9a227;--gold:#e8b923;--gold2:#f5c542;--red:#ff8a7a;--amb:#b7791f;--line:rgba(232,185,35,.45)}
   *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(135deg,#030d24 0%,#07224f 45%,#0b3573 100%);background-attachment:fixed;min-height:100vh;color:var(--ink)}
-  header{background:rgba(3,13,36,.72);backdrop-filter:blur(6px);color:#fff;padding:16px 18px 10px;position:static}
+  header{background:rgba(3,13,36,.72);backdrop-filter:blur(6px);color:#fff;padding:16px 18px 10px;position:static;border-bottom:3px solid var(--gold)}
   h1{font-size:20px;margin:0 0 2px}.sub{color:#bcd;font-size:13px;margin-bottom:12px}
   .layout{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
   .lateral{position:sticky;top:16px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -17,16 +17,21 @@
   .filters label{font-size:12px;color:#bcd;display:block;margin-bottom:3px}
   @media(max-width:820px){.layout{grid-template-columns:1fr}.lateral{position:static}}
   .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px}
-  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px}
+  button{background:var(--acc);color:#061a3d;font-weight:700;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px}
   button:hover{filter:brightness(1.1)}button.alt{background:#334e68}button.small{padding:6px 12px;font-size:13px}
   button:disabled{opacity:.5;cursor:not-allowed}
   nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center}
-  nav button{background:#243b53}nav button.on{background:var(--acc);font-weight:700}
+  nav button{background:#243b53}nav button.on{background:var(--gold);color:#061a3d;font-weight:700}
   main{padding:16px;max-width:1400px;margin:auto}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-  .card{background:var(--card);backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:12px;padding:14px}
-  .card .s{color:var(--mut);font-size:13px}.card .k{font-size:24px;font-weight:800;margin:4px 0}
-  .card.click{cursor:pointer}.card.click:hover{border-color:var(--acc)}
+  .card{background:linear-gradient(160deg,#0a2a5e 0%,#061a3d 100%);backdrop-filter:blur(4px);border:1px solid var(--gold);border-radius:14px;padding:18px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+  .card .s{color:var(--gold2);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}.card .k{font-size:34px;font-weight:800;margin:6px 0;color:#fff}
+  .card.click{cursor:pointer}.card.click:hover{border-color:var(--gold2);box-shadow:0 4px 22px rgba(232,185,35,.35)}
+  .progress-wrap{grid-column:1/-1;background:rgba(255,255,255,.08);border:1px solid var(--gold);border-radius:12px;padding:14px}
+  .progress-wrap .s{color:var(--gold2);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .progress-track{height:16px;background:rgba(255,255,255,.15);border-radius:20px;overflow:hidden;margin-top:8px}
+  .progress-fill{height:100%;background:linear-gradient(90deg,#c9a227,#f5c542);border-radius:20px}
+  .progress-wrap .k{font-size:26px;font-weight:800;color:#fff;margin-top:6px}
   h2{font-size:18px;margin:22px 0 8px}h3{font-size:15px;margin:16px 0 6px}
   .sc{overflow:auto;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;max-height:620px}
   table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -35,7 +40,8 @@
   .bd.disponivel{background:var(--amb)}.bd.parcial{background:#2563eb}.bd.vendido{background:var(--acc)}
   .alert{background:rgba(255,248,225,.14);border:1px solid #f0d48a;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:14px}
   .panel{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
-  .bar{display:grid;grid-template-columns:minmax(140px,260px) 1fr 110px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+  .bar{display:grid;grid-template-columns:minmax(140px,260px) 1fr minmax(110px,auto) minmax(90px,auto);gap:10px;align-items:center;margin:5px 0;font-size:13px}
+  .bar.cab{font-weight:700;color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px}
   .bar .tr{background:rgba(255,255,255,.16);border-radius:6px;height:18px}.bar .fl{background:var(--acc);height:18px;border-radius:6px}
   .hide{display:none!important}.mut{color:var(--mut);font-size:13px}
   .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:6px;animation:p 1.6s infinite}
@@ -305,11 +311,13 @@ function preencherFiltros(){
     el.value=v;};
   keep($('fLoja'),lojas,'TODAS');keep($('fGrupo'),grupos,'TODOS');
 }
-function barras(el,pares){
+function barras(el,pares,total){
   const max=Math.max(...pares.map(p=>p[1]),1);
-  el.innerHTML=pares.map(([rotulo,valor])=>`<div class="bar"><span>${esc(rotulo)}</span>
+  const cabecalho=`<div class="bar cab"><span></span><span></span><span class="n">Valor real R$</span><span class="n">Percentual %</span></div>`;
+  el.innerHTML=pares.length?cabecalho+pares.map(([rotulo,valor])=>`<div class="bar"><span>${esc(rotulo)}</span>
     <span class="tr"><span class="fl" style="display:block;width:${Math.max(valor/max*100,1)}%"></span></span>
-    <span class="n">${BRL(valor)}</span></div>`).join('')||'<p class="mut">Sem dados neste filtro.</p>';
+    <span class="n"><strong>${BRL(valor)}</strong></span>
+    <span class="n">${total>0?((valor/total*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}))+'%':'—'}</span></div>`).join(''):'<p class="mut">Sem dados neste filtro.</p>';
 }
 function render(){
   preencherFiltros();
@@ -337,7 +345,7 @@ function render(){
       <div class="mut">${NUM(lista.reduce((s,i)=>s+Number(i.quantidade_atual),0))} unidades em estoque</div></div>
     <div class="card"><div class="s">Grupo que mais pesa</div>
       <div class="k" style="font-size:19px">${maior?esc(maior.codigo+' — '+maior.nome):'—'}</div>
-      <div class="mut">${maior?BRL(maior.faltaLote)+' faltando (base lote)':'sem dados'}</div></div>`;
+      <div class="mut">${maior?BRL(maior.faltaLote)+' faltando (base lote)':'sem dados'}</div></div>      <div class="progress-wrap"><div class="s">Progresso de vendas</div><div class="progress-track"><div class="progress-fill" style="width:${(custoLotes>0?(custoLotes-faltaLotes)/custoLotes*100:0).toFixed(1)}%"></div></div><div class="k">${(custoLotes>0?(custoLotes-faltaLotes)/custoLotes*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% vendido</div></div>`;
   $('cardFalta').onclick=()=>navegar({mostrarResumo:!mostrarResumo});
 
   /* resumo vendido x falta */
@@ -437,11 +445,11 @@ function render(){
   document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>cancelarMov(b.dataset.cancel));
 
   /* graficos */
-  barras($('grafGrupos'),[...lotes].sort((a,b)=>(b.faltaLote||0)-(a.faltaLote||0)).slice(0,15).map(l=>[l.codigo+' '+l.nome,l.faltaLote||0]));
+  barras($('grafGrupos'),[...lotes].sort((a,b)=>(b.faltaLote||0)-(a.faltaLote||0)).slice(0,15).map(l=>[l.codigo+' '+l.nome,l.faltaLote||0]),custoLotes);
   const porLoja={};lotes.forEach(l=>porLoja[l.loja]=(porLoja[l.loja]||0)+(l.faltaLote||0));
-  barras($('grafLojas'),Object.entries(porLoja).sort((a,b)=>b[1]-a[1]));
+  barras($('grafLojas'),Object.entries(porLoja).sort((a,b)=>b[1]-a[1]),custoLotes);
   barras($('grafItens'),[...lista].sort((a,b)=>(vFalta(b)||0)-(vFalta(a)||0)).slice(0,10)
-    .map(i=>[i.codigo_interno+' '+(i.descricao||''),vFalta(i)||0]));
+    .map(i=>[i.codigo_interno+' '+(i.descricao||''),vFalta(i)||0]),custoLotes);
 
   /* acao */
   $('acaoGrupos').innerHTML=lotes.slice(0,15).map(l=>`<tr>
